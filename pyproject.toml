@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tau-assistant"
+version = "0.1.0"
+description = "A local AI assistant (Ollama) that checks your Linux PC and suggests fixes you approve from your phone"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+tau = "tau.__main__:main"
+
+[tool.setuptools]
+packages = ["tau"]

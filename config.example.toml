@@ -1,0 +1,42 @@
+# Copy to ~/.config/tau/config.toml  (install.sh does this for you)
+
+[ollama]
+url = "http://localhost:11434"
+model = "qwen3:8b"        # qwen3:14b if you have the VRAM (e.g. your 9070 XT desktop)
+timeout = 300
+think = false              # qwen3 "thinking" is slow and not needed here
+
+[schedule]
+scan_every_hours = 6       # 0 = only the morning brief
+brief_time = "08:00"       # "" = no morning brief
+
+[safety]
+# Fix types Tau may run WITHOUT asking. Empty = always ask (recommended to start).
+# Ids: clean_user_cache, empty_trash, vacuum_journal, dnf_clean, dnf_upgrade,
+#      dnf_autoremove, flatpak_update, flatpak_remove_unused, restart_unit
+auto_approve = []
+dry_run = false            # true = pretend to run fixes, for testing
+
+[thresholds]
+disk_percent = 85
+cache_mb = 2000
+trash_mb = 1000
+journal_mb = 1000
+temp_c = 85
+battery_health_percent = 70
+memory_available_percent = 10
+journal_errors = 50
+downloads_old_mb = 2000
+
+[telegram]
+enabled = false
+token = ""                 # from @BotFather. Or set TAU_TELEGRAM_TOKEN instead.
+chat_id = 0                # `tau doctor` tells you this after you message your bot
+
+[ntfy]
+enabled = false
+url = ""                   # e.g. https://ntfy.sh/some-long-random-topic (one-way alerts only)
+
+[obsidian]
+vault_path = ""            # e.g. "~/Documents/Obsidian/Main"
+folder = "Tau"             # reports go to <vault>/Tau/PC Reports/YYYY-MM-DD.md

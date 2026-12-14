@@ -1,0 +1,13 @@
+[Unit]
+Description=Tau local PC assistant
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/tau run
+Restart=on-failure
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target
