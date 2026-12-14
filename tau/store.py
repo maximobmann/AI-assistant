@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS proposals (
     result TEXT NOT NULL DEFAULT '',
     decided REAL
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -37,6 +41,22 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         self.lock = threading.Lock()
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self.lock, self.db:
+            self.db.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                            "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+    def is_active(self) -> bool:
+        """Tau is on unless you turned it off (`tau off` or /off)."""
+        return self.get_setting("active", "1") == "1"
+
+    def set_active(self, on: bool) -> None:
+        self.set_setting("active", "1" if on else "0")
 
     def add_scan(self, findings: list[dict], summary: str) -> int:
         with self.lock, self.db:

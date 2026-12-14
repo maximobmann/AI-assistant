@@ -7,7 +7,9 @@ timeout = 300
 think = false              # qwen3 "thinking" is slow and not needed here
 
 [schedule]
-scan_every_hours = 6       # 0 = only the morning brief
+# Tau stays on all the time unless you turn him off: `tau off` / `tau on`, or /off /on on your phone.
+watch_every_minutes = 10   # quick checks (disk, RAM, temps, failed services); alerts you on new problems
+scan_every_hours = 2       # full check with the model; 0 = only the morning brief
 brief_time = "08:00"       # "" = no morning brief
 
 [safety]

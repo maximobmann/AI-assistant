@@ -213,5 +213,97 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(tg.send.call_args[0][0], "ok")
 
 
+class AlwaysOnTests(unittest.TestCase):
+    def make(self):
+        from tau.daemon import Daemon
+        store = Store(":memory:")
+        cfg = {"safety": {"auto_approve": [], "dry_run": True}, "thresholds": {},
+               "telegram": {"enabled": False}, "ntfy": {"enabled": False},
+               "schedule": {"watch_every_minutes": 10, "scan_every_hours": 2, "brief_time": ""}}
+        d = Daemon(cfg, FakeLLM(), store)
+        d.notifier = mock.Mock()
+        d.run_check = mock.Mock()
+        return d, store
+
+    def test_on_by_default_and_toggle_persists(self):
+        store = Store(":memory:")
+        self.assertTrue(store.is_active())
+        store.set_active(False)
+        self.assertFalse(store.is_active())
+        store.set_active(True)
+        self.assertTrue(store.is_active())
+
+    def test_tick_schedule(self):
+        d, _ = self.make()
+        d.watch = mock.Mock(return_value=False)
+        t = 1_000_000.0
+        d.tick(t)                       # first tick: full check
+        d.run_check.assert_called_once_with(brief=False)
+        d.tick(t + 60)                  # nothing due yet
+        d.watch.assert_not_called()
+        d.tick(t + 601)                 # 10 min later: quick watch
+        d.watch.assert_called_once()
+        self.assertEqual(d.run_check.call_count, 1)
+        d.tick(t + 2 * 3600 + 1)        # 2 h later: full check again
+        self.assertEqual(d.run_check.call_count, 2)
+
+    def test_new_problem_triggers_full_check(self):
+        d, _ = self.make()
+        d.last_scan = d.last_watch = 1_000_000.0
+        d.watch = mock.Mock(return_value=True)
+        d.tick(1_000_000.0 + 601)
+        d.run_check.assert_called_once_with(brief=False)
+
+    def test_watch_alerts_once_per_problem(self):
+        d, _ = self.make()
+        hot = [Finding("temp:k10temp", "warn", "k10temp is running hot: 95°C")]
+        with mock.patch.object(scanners, "scan_all", return_value=hot):
+            self.assertTrue(d.watch())
+            self.assertFalse(d.watch())      # same problem: no repeat alert
+        self.assertEqual(d.notifier.send.call_count, 1)
+        with mock.patch.object(scanners, "scan_all", return_value=[]):
+            d.watch()                        # cooled down
+        with mock.patch.object(scanners, "scan_all", return_value=hot):
+            self.assertTrue(d.watch())       # hot again: alert again
+        self.assertEqual(d.notifier.send.call_count, 2)
+
+    def test_full_check_alerts_new_problems_once(self):
+        from tau.daemon import Daemon
+        store = Store(":memory:")
+        cfg = {"safety": {"auto_approve": [], "dry_run": True}, "thresholds": {}, "obsidian": {},
+               "telegram": {"enabled": False}, "ntfy": {"enabled": False}, "schedule": {}}
+        d = Daemon(cfg, None, store)
+        d.notifier = mock.Mock()
+        disk = [Finding("disk:/", "warn", "Disk / is 91% full")]  # no fix attached
+        with mock.patch.object(scanners, "scan_all", return_value=disk):
+            d.run_check(brief=False)
+            d.run_check(brief=False)
+            d.watch()
+        texts = [c[0][0] for c in d.notifier.send.call_args_list]
+        self.assertEqual(sum("91% full" in t for t in texts), 1)
+
+    def test_phone_toggle(self):
+        d, store = self.make()
+        d.notifier.telegram = tg = mock.Mock()
+        d.handle({"message": {"text": "/off"}})
+        self.assertFalse(store.is_active())
+        d.handle({"message": {"text": "/status"}})
+        self.assertIn("Off", tg.send.call_args[0][0])
+        d.handle({"message": {"text": "/on"}})
+        self.assertTrue(store.is_active())
+        self.assertTrue(d.wake.is_set())
+
+    def test_cli_toggle(self):
+        from tau import __main__ as cli
+        store = Store(":memory:")
+        with mock.patch.object(cli, "Store", return_value=store), \
+                mock.patch.object(cli, "_service_running", return_value=True), \
+                mock.patch("builtins.print"):
+            cli.main(["off"])
+            self.assertFalse(store.is_active())
+            cli.main(["on"])
+            self.assertTrue(store.is_active())
+
+
 if __name__ == "__main__":
     unittest.main()

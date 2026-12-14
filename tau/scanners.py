@@ -280,9 +280,14 @@ SCANNERS = [scan_disk, scan_cache, scan_trash, scan_downloads, scan_journal,
             scan_failed_units, scan_updates, scan_memory, scan_temps, scan_battery, scan_boot]
 
 
-def scan_all(thresholds: dict, skip: set[str] | None = None) -> list[Finding]:
+# Cheap checks (no network, no big directory walks) for the frequent watch loop.
+QUICK_SCANNERS = [scan_disk, scan_memory, scan_temps, scan_failed_units, scan_battery]
+
+
+def scan_all(thresholds: dict, skip: set[str] | None = None,
+             scanners: list | None = None) -> list[Finding]:
     findings: list[Finding] = []
-    for s in SCANNERS:
+    for s in scanners or SCANNERS:
         if skip and s.__name__.removeprefix("scan_") in skip:
             continue
         try:

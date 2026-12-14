@@ -13,7 +13,7 @@ CONFIG_PATH = Path(os.environ.get("TAU_CONFIG", CONFIG_DIR / "config.toml"))
 
 DEFAULTS: dict = {
     "ollama": {"url": "http://localhost:11434", "model": "qwen3:8b", "timeout": 300, "think": False},
-    "schedule": {"scan_every_hours": 6, "brief_time": "08:00"},
+    "schedule": {"watch_every_minutes": 10, "scan_every_hours": 2, "brief_time": "08:00"},
     "safety": {"auto_approve": [], "dry_run": False},
     "thresholds": {
         "disk_percent": 85,

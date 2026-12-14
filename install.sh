@@ -36,9 +36,11 @@ echo "==> Background service"
 mkdir -p ~/.config/systemd/user
 cp systemd/tau.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-echo "Not started yet. When your config is ready:"
-echo "  systemctl --user enable --now tau"
-echo "  loginctl enable-linger \"$USER\"   # keep it running when you're logged out"
+# Always on: start now, start at every boot, keep running when logged out.
+systemctl --user enable tau
+loginctl enable-linger "$USER"
+systemctl --user restart tau   # starts it, or picks up a new version on re-install
+echo "Tau is running and watching. Turn him off any time with: tau off"
 
 echo
-echo "Done. Try:  tau doctor   then   tau check"
+echo "Done. Try:  tau doctor   then   tau status"

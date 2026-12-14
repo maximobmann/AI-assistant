@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 
 from . import agent, config, llm as llm_mod, notify, scanners, vault
 from .store import Store
@@ -26,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("history", help="fixes run or skipped recently")
     sub.add_parser("chat", help="talk to Tau about your PC in the terminal")
     sub.add_parser("run", help="run the background service (phone + schedule)")
+    sub.add_parser("on", help="turn Tau on: always watching (the default)")
+    sub.add_parser("off", help="turn Tau off: no checks or alerts until `tau on`")
+    sub.add_parser("status", help="is Tau on, is the service running, what's waiting")
     sub.add_parser("doctor", help="check that Ollama and phone messaging are set up")
     args = ap.parse_args(argv)
 
@@ -100,9 +104,33 @@ def main(argv: list[str] | None = None) -> int:
         Daemon(cfg, llm, store).run()
         return 0
 
+    if args.cmd in ("on", "off"):
+        store.set_active(args.cmd == "on")
+        if args.cmd == "on":
+            print("👀 Tau is on and watching your PC.")
+            if not _service_running():
+                print("   (the background service isn't running: systemctl --user enable --now tau)")
+        else:
+            print("😴 Tau is off. No checks or alerts until you run `tau on` (or send /on).")
+        return 0
+
+    if args.cmd == "status":
+        print(f"Tau is {'ON, watching' if store.is_active() else 'OFF (paused)'}")
+        print(f"Background service: {'running' if _service_running() else 'not running'}")
+        scan = store.last_scan()
+        if scan:
+            print(f"Last full check: {int((time.time() - scan['created']) / 60)} min ago")
+        print(f"Fixes waiting: {len(store.pending())}")
+        return 0
+
     if args.cmd == "doctor":
         return doctor(cfg, llm)
     return 1
+
+
+def _service_running() -> bool:
+    r = scanners.run(["systemctl", "--user", "is-active", "tau"], timeout=10)
+    return bool(r) and r[1].strip() == "active"
 
 
 def doctor(cfg: dict, llm: llm_mod.Ollama) -> int:
